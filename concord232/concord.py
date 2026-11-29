@@ -16,6 +16,9 @@ from concord232.concord_commands import (
     build_keypress,
 )
 from concord232.concord_helpers import ascii_hex_to_byte, total_secs
+from concord232.adt import AdtSerialInterface
+
+ADT_PREFIX = "adt:"
 
 is_py2 = sys.version[0] == "2"
 if is_py2:
@@ -383,12 +386,11 @@ def decode_message_from_ascii(ascii_msg: str) -> List[int]:
 
 class AlarmPanelInterface(object):
     def __init__(self, dev_name: str, timeout_secs: float, logger: Any) -> None:
-        self.dev_name = dev_name
-        self.serial_interface = SerialInterface(
-            dev_name, timeout_secs, self.ctrl_char_cb, logger
-        )
-        self.timeout_secs = timeout_secs
+        self.adt_mode = dev_name.startswith(ADT_PREFIX)
+        self.dev_name = dev_name[len(ADT_PREFIX) :] if self.adt_mode else dev_name
         self.logger = logger
+        self.serial_interface = self._open_serial(timeout_secs)
+        self.timeout_secs = timeout_secs
         self.logger.debug("Starting")
         self.panel: dict[str, Any] = {}
         self.partitions: dict[str, Any] = {}
@@ -478,6 +480,12 @@ class AlarmPanelInterface(object):
         state.  If *retry* is True, increment the attempts count,
         otherwise reset it to first attempt.
         """
+        if self.adt_mode:
+            self.logger.warning(
+                "ADT read-only mode: ignoring outbound command (arm/disarm/keys not supported yet)"
+            )
+            self.reset_pending_tx()
+            return
         self.tx_pending = msg.copy() if msg is not None else None  # type: ignore
         if retry:
             self.tx_num_attempts += 1
@@ -531,7 +539,41 @@ class AlarmPanelInterface(object):
     def stop_loop(self) -> None:
         self.tx_queue.put(STOP)
 
+    def _open_serial(self, timeout_secs: float) -> Any:
+        cls = AdtSerialInterface if self.adt_mode else SerialInterface
+        return cls(self.dev_name, timeout_secs, self.ctrl_char_cb, self.logger)
+
+    def seed_adt_panel(self, zone_names: List[Tuple[int, str]]) -> None:
+        """
+        The ADT module never answers equipment-list requests, so pre-create
+        partition 1 and the configured zones.  Zone states start as Normal and
+        update from live zone-status messages; arming level is unknown until
+        the panel next reports a change.
+        """
+        self.partitions[1] = {
+            "partition_number": 1,
+            "area_number": 0,
+            "arming_level": "Unknown",
+            "arming_level_code": None,
+            "partition_text": "Partition 1",
+            "user_info": "",
+        }
+        for num, name in zone_names:
+            self.zones["p1z%d" % num] = {
+                "partition_number": 1,
+                "area_number": 0,
+                "group_number": "",
+                "zone_number": num,
+                "zone_type": "Unknown",
+                "zone_state": ["Normal"],
+                "zone_text": name,
+                "zone_text_tokens": [],
+            }
+        self.logger.info("ADT mode: seeded partition 1 and %d zones", len(zone_names))
+
     def _bootstrap_panel_data(self) -> None:
+        if self.adt_mode:
+            return  # read-only: the ADT module ignores these requests anyway
         self.request_zones()
         self.request_partitions()
         self.request_dynamic_data_refresh()
@@ -577,9 +619,7 @@ class AlarmPanelInterface(object):
                     self.serial_interface.close()
                 except Exception:
                     pass
-                self.serial_interface = SerialInterface(
-                    self.dev_name, self.timeout_secs, self.ctrl_char_cb, self.logger
-                )
+                self.serial_interface = self._open_serial(self.timeout_secs)
                 self.logger.info("Serial port reconnected: %s", self.dev_name)
                 self.reset_pending_tx()
                 self._drain_tx_queue()

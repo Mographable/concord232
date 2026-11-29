@@ -1,9 +1,9 @@
 # https://developers.home-assistant.io/docs/add-ons/configuration
 name: Concord232
 description: GE Concord 4 alarm panel RS232 server for Home Assistant. Exposes an HTTP API so the Concord Alarm integration can control your panel. Runs automatically on boot.
-version: "0.16.8"
+version: "0.17.0"
 slug: addon_concord232
-url: https://github.com/r26D/concord232/tree/main/addon_concord232
+url: https://github.com/Mographable/concord232/tree/main/addon_concord232
 arch:
   - aarch64
   - amd64
@@ -26,6 +26,7 @@ options:
   mqtt_topic_prefix: concord232
   mqtt_publish_touchpad: true
   mqtt_tls: false
+  zone_names: ""
 schema:
   serial: str
   port: int
@@ -37,3 +38,4 @@ schema:
   mqtt_topic_prefix: str?
   mqtt_publish_touchpad: bool?
   mqtt_tls: bool?
+  zone_names: str?

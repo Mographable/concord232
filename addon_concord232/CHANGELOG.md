@@ -1,3 +1,10 @@
+## 0.17.0
+
+- ADT automation module support (read-only): set `serial` to `adt:/dev/ttyUSB0` for the ADT Pulse variant of the Concord automation module (56-738-03-INS), which sends binary frames at 115200 8N1 instead of the standard ASCII protocol. Zone status, arming level and entry/exit delay are decoded; nothing is ever written to the port, and arm/disarm/keys commands are refused with a log message.
+- New `zone_names` option (e.g. `1=Front Door; 2=Kitchen Slider`) to pre-create zones, since the ADT module does not answer equipment-list requests.
+- Keypad-press frames from the ADT module are discarded unlogged (they contain the access code).
+- Add-on now installs from the Mographable fork.
+
 ## 0.16.8
 
 - MQTT: log clear warnings when the broker is configured without credentials or with only username or only password; call `username_pw_set` when either field is set (helps Mosquitto/HA auth failures).

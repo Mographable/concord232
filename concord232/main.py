@@ -173,6 +173,12 @@ For more information, see: https://github.com/JasonCarter80/concord232
         help="Do not publish TOUCHPAD messages to MQTT",
     )
     parser.add_argument(
+        "--zone-names",
+        default=None,
+        metavar="SPEC",
+        help="ADT mode: zones to pre-create, e.g. '1=Front Door; 2=Kitchen Slider'",
+    )
+    parser.add_argument(
         "--mqtt-tls",
         default=False,
         action="store_true",
@@ -266,6 +272,11 @@ For more information, see: https://github.com/JasonCarter80/concord232
 
     try:
         ctrl = concord.AlarmPanelInterface(serial, 0.25, LOG)
+        if ctrl.adt_mode:
+            from concord232.adt import parse_zone_names
+
+            zone_spec = args.zone_names or cfg.get("zone_names", "")
+            ctrl.seed_adt_panel(parse_zone_names(zone_spec))
         api.CONTROLLER = ctrl
         if mqtt_host:
             _setup_mqtt(

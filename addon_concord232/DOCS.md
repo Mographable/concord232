@@ -62,6 +62,20 @@ Find the device path using the Terminal & SSH app (`ls /dev/tty*` before and aft
 /dev/ttyUSB0
 ```
 
+## ADT automation module (read-only)
+
+Panels that were on ADT Pulse often have the ADT variant of the automation module (56-738-03-INS). It does not speak the standard protocol: it sends binary frames at 115200 8N1, even with the RS-232 pads bridged. To use it:
+
+- **serial:** `adt:/dev/ttyUSB0` (the `adt:` prefix selects this mode; use your actual device).
+- **zone_names:** your zones, e.g. `1=Front Door; 2=Kitchen Slider; 12=Entry Motion`. The ADT module never reports its zone list, so zones listed here are created at startup; unlisted zones appear the first time they change.
+
+Limitations:
+
+- **Read-only.** Nothing is ever sent to the module; arm/disarm/keys requests are refused with a log message.
+- **No initial state.** The module only reports changes. After a restart, zones show Normal and the arming level shows Unknown until each next changes.
+- Zone types are not reported; set device classes in Home Assistant.
+- Keypad-press frames (which contain the access code) are discarded and never logged.
+
 ## Home Assistant integration
 
 After the app is running, configure the **Concord Alarm** integration in Home Assistant:
