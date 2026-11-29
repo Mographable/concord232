@@ -23,6 +23,7 @@ command parsers can be reused unchanged.  It never writes to the port.
 """
 
 import collections
+import re
 import time
 from typing import Any, Callable, Deque, List, Optional, Tuple
 
@@ -185,13 +186,22 @@ class AdtSerialInterface(object):
         self.serdev.close()
 
 
-def parse_zone_names(spec: str) -> List[Tuple[int, str]]:
-    """Parse '1=Front Door; 2=Kitchen Slider' into [(1, 'Front Door'), ...]."""
-    zones: List[Tuple[int, str]] = []
+def parse_zone_names(spec: str) -> List[Tuple[int, str, Optional[str]]]:
+    """
+    Parse '1=Front Door:door; 12=Entry Motion:motion; 4=Living Room Slider'
+    into [(1, 'Front Door', 'door'), (12, 'Entry Motion', 'motion'),
+    (4, 'Living Room Slider', None)].  The optional ':class' suffix is a
+    Home Assistant binary_sensor device class, used for MQTT discovery.
+    """
+    zones: List[Tuple[int, str, Optional[str]]] = []
     for part in spec.replace("\n", ";").split(";"):
         part = part.strip()
         if not part:
             continue
-        num, _, name = part.partition("=")
-        zones.append((int(num.strip()), name.strip() or "Zone %s" % num.strip()))
+        num, _, rest = part.partition("=")
+        name, sep, cls = rest.rpartition(":")
+        if not sep or not re.fullmatch(r"[a-z_]+", cls.strip()):
+            name, cls = rest, ""
+        num = num.strip()
+        zones.append((int(num), name.strip() or "Zone %s" % num, cls.strip() or None))
     return zones

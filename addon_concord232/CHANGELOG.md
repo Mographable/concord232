@@ -1,3 +1,10 @@
+## 0.18.0
+
+- MQTT zone push with Home Assistant discovery: when `mqtt_host` is set, every zone is announced under `homeassistant/binary_sensor/concord232/zone_<n>/config` and its state is published to `<prefix>/zone/<n>/state` (`ON`/`OFF`, retained) the moment the panel reports a change, instead of HA polling `/zones` every 10 seconds. Entities get unique IDs (editable in the UI) and keep `binary_sensor.<zone_name>` entity IDs.
+- `zone_names` accepts an optional device class per zone: `1=Front Door:door; 12=Entry Motion:motion; 15=Upstairs Smoke:smoke`.
+- MQTT availability topic `<prefix>/availability` with a last-will `offline`, so HA marks zones unavailable when the app stops.
+- MQTT now connects in the background and keeps retrying, so it recovers if the broker starts after the app or restarts later.
+
 ## 0.17.1
 
 - Fix: `GET /zones` returns each zone's `state` as a plain string (e.g. `"Normal"`, `"Tripped"`) instead of a list. Home Assistant's concord232 binary sensor treats any value other than the string `"Normal"` as on, so every zone showed as open.

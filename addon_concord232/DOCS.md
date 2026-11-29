@@ -67,7 +67,7 @@ Find the device path using the Terminal & SSH app (`ls /dev/tty*` before and aft
 Panels that were on ADT Pulse often have the ADT variant of the automation module (56-738-03-INS). It does not speak the standard protocol: it sends binary frames at 115200 8N1, even with the RS-232 pads bridged. To use it:
 
 - **serial:** `adt:/dev/ttyUSB0` (the `adt:` prefix selects this mode; use your actual device).
-- **zone_names:** your zones, e.g. `1=Front Door; 2=Kitchen Slider; 12=Entry Motion`. The ADT module never reports its zone list, so zones listed here are created at startup; unlisted zones appear the first time they change.
+- **zone_names:** your zones, e.g. `1=Front Door:door; 2=Kitchen Slider:door; 12=Entry Motion:motion`. The optional `:class` is a Home Assistant binary_sensor device class used for MQTT discovery. The ADT module never reports its zone list, so zones listed here are created at startup; unlisted zones appear the first time they change.
 
 Limitations:
 

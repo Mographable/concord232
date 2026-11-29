@@ -9,6 +9,7 @@ from typing import Any
 
 from concord232 import concord
 from concord232.mqtt_events import PanelMqttPublisher
+from concord232.mqtt_zones import ZoneMqttPublisher
 from concord232.server import api
 
 try:
@@ -54,26 +55,41 @@ def _setup_mqtt(
             "connection if a password is required."
         )
     client = mqtt.Client(client_id=client_id, clean_session=True)
+    zones = ZoneMqttPublisher(client, ctrl, topic_prefix, logger=logger)
+    client.will_set(zones.availability_topic, "offline", qos=1, retain=True)
+
+    def _on_connect(_c: Any, _u: Any, _flags: Any, rc: int) -> None:
+        if rc != 0:
+            logger.error("MQTT connect refused rc=%s", rc)
+            return
+        publisher.publish_online()
+        zones.on_connected()
+
+    client.on_connect = _on_connect
     if username or password:
         client.username_pw_set(username, password)
     if tls:
         client.tls_set(tls_version=ssl.PROTOCOL_TLS_CLIENT)
+    # Connect in the background and keep retrying, so MQTT recovers if the
+    # broker starts after this app (e.g. at boot) or restarts later.
+    client.reconnect_delay_set(min_delay=1, max_delay=60)
     try:
-        client.connect(host, port, 60)
+        client.connect_async(host, port, 60)
     except Exception:
-        logger.exception("MQTT connect failed; continuing without MQTT")
+        logger.exception("MQTT setup failed; continuing without MQTT")
         return
-    client.loop_start()
     publisher = PanelMqttPublisher(
         client,
         topic_prefix,
         publish_touchpad=publish_touchpad,
         logger=logger,
     )
-    publisher.publish_online()
+    ctrl.register_message_handler("ZONE_STATUS", zones.on_zone_status)
     ctrl.register_message_handler("ALARM", publisher.publish_alarm)
     if publish_touchpad:
         ctrl.register_message_handler("TOUCHPAD", publisher.publish_touchpad)
+    # Start the network loop last: on_connect uses publisher and zones.
+    client.loop_start()
     logger.info(
         "MQTT panel events enabled prefix=%s host=%s:%s",
         topic_prefix,

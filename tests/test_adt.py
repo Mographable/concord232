@@ -148,8 +148,12 @@ def test_commands_are_refused_in_adt_mode() -> None:
 
 def test_parse_zone_names() -> None:
     assert parse_zone_names(" 1=Front Door;\n15 = Upstairs Smoke ; ") == [
-        (1, "Front Door"),
-        (15, "Upstairs Smoke"),
+        (1, "Front Door", None),
+        (15, "Upstairs Smoke", None),
+    ]
+    assert parse_zone_names("9=Garage Door:garage_door; 3=Odd: Name") == [
+        (9, "Garage Door", "garage_door"),
+        (3, "Odd: Name", None),
     ]
 
 

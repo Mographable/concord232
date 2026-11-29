@@ -543,7 +543,7 @@ class AlarmPanelInterface(object):
         cls = AdtSerialInterface if self.adt_mode else SerialInterface
         return cls(self.dev_name, timeout_secs, self.ctrl_char_cb, self.logger)
 
-    def seed_adt_panel(self, zone_names: List[Tuple[int, str]]) -> None:
+    def seed_adt_panel(self, zone_names: List[Tuple[int, str, Optional[str]]]) -> None:
         """
         The ADT module never answers equipment-list requests, so pre-create
         partition 1 and the configured zones.  Zone states start as Normal and
@@ -558,7 +558,7 @@ class AlarmPanelInterface(object):
             "partition_text": "Partition 1",
             "user_info": "",
         }
-        for num, name in zone_names:
+        for num, name, device_class in zone_names:
             self.zones["p1z%d" % num] = {
                 "partition_number": 1,
                 "area_number": 0,
@@ -568,6 +568,7 @@ class AlarmPanelInterface(object):
                 "zone_state": ["Normal"],
                 "zone_text": name,
                 "zone_text_tokens": [],
+                "device_class": device_class,
             }
         self.logger.info("ADT mode: seeded partition 1 and %d zones", len(zone_names))
 
