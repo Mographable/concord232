@@ -1,3 +1,7 @@
+## 0.17.1
+
+- Fix: `GET /zones` returns each zone's `state` as a plain string (e.g. `"Normal"`, `"Tripped"`) instead of a list. Home Assistant's concord232 binary sensor treats any value other than the string `"Normal"` as on, so every zone showed as open.
+
 ## 0.17.0
 
 - ADT automation module support (read-only): set `serial` to `adt:/dev/ttyUSB0` for the ADT Pulse variant of the Concord automation module (56-738-03-INS), which sends binary frames at 115200 8N1 instead of the standard ASCII protocol. Zone status, arming level and entry/exit delay are decoded; nothing is ever written to the port, and arm/disarm/keys commands are refused with a log message.

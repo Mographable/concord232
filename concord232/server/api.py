@@ -18,6 +18,16 @@ app = flask.Flask("concord232")
 LOG.info("API Code Loaded")
 
 
+def zone_state_str(state: Any) -> str:
+    """
+    Home Assistant's concord232 binary sensor is "on" when state != "Normal",
+    so the state must be a plain string, not the internal list of states.
+    """
+    if isinstance(state, (list, tuple)):
+        return ", ".join(str(s) for s in state) if state else "Normal"
+    return str(state)
+
+
 def show_zone(zone: dict[str, Any]) -> dict[str, Any]:
     """
     Convert a zone dictionary to a JSON-serializable dict for API response.
@@ -32,7 +42,7 @@ def show_zone(zone: dict[str, Any]) -> dict[str, Any]:
         "group": zone["group_number"],
         "number": zone["zone_number"],
         "name": zone["zone_text"],
-        "state": zone["zone_state"],
+        "state": zone_state_str(zone["zone_state"]),
         "type": zone["zone_type"],
         #'bypassed': zone.bypassed,
         #'condition_flags': zone.condition_flags,

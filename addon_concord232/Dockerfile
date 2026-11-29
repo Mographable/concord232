@@ -7,7 +7,7 @@ RUN apk add --no-cache jq
 
 # Install directly from the GitHub repo so local fixes are always included.
 # Update the version label below to bust Docker's layer cache on each release.
-RUN echo "concord232==0.17.0" && \
+RUN echo "concord232==0.17.1" && \
     pip3 install --no-cache-dir \
     "https://github.com/Mographable/concord232/archive/refs/heads/main.tar.gz"
 
