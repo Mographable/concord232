@@ -1,3 +1,7 @@
+## 0.19.1
+
+- Fix: the image build reused a cached copy of the previous code, so 0.19.0 did not actually include the keypad display. The build now busts the cache automatically on every version.
+
 ## 0.19.0
 
 - ADT mode: the keypad display text is published over MQTT and discovered in Home Assistant as `sensor.concord_keypad_display` (lines joined with ` | `; `line1`/`line2` attributes). Topics: `<prefix>/keypad/display` and `<prefix>/keypad/attributes`. It updates whenever the keypad screen changes and is empty after a restart until the next change.
