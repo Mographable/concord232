@@ -1,3 +1,7 @@
+## 0.19.0
+
+- ADT mode: the keypad display text is published over MQTT and discovered in Home Assistant as `sensor.concord_keypad_display` (lines joined with ` | `; `line1`/`line2` attributes). Topics: `<prefix>/keypad/display` and `<prefix>/keypad/attributes`. It updates whenever the keypad screen changes and is empty after a restart until the next change.
+
 ## 0.18.0
 
 - MQTT zone push with Home Assistant discovery: when `mqtt_host` is set, every zone is announced under `homeassistant/binary_sensor/concord232/zone_<n>/config` and its state is published to `<prefix>/zone/<n>/state` (`ON`/`OFF`, retained) the moment the panel reports a change, instead of HA polling `/zones` every 10 seconds. Entities get unique IDs (editable in the UI) and keep `binary_sensor.<zone_name>` entity IDs.

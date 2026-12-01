@@ -85,6 +85,8 @@ def _setup_mqtt(
         logger=logger,
     )
     ctrl.register_message_handler("ZONE_STATUS", zones.on_zone_status)
+    if getattr(ctrl, "adt_mode", False):
+        ctrl.display_handlers.append(zones.on_display)
     ctrl.register_message_handler("ALARM", publisher.publish_alarm)
     if publish_touchpad:
         ctrl.register_message_handler("TOUCHPAD", publisher.publish_touchpad)

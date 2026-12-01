@@ -68,6 +68,7 @@ Panels that were on ADT Pulse often have the ADT variant of the automation modul
 
 - **serial:** `adt:/dev/ttyUSB0` (the `adt:` prefix selects this mode; use your actual device).
 - **zone_names:** your zones, e.g. `1=Front Door:door; 2=Kitchen Slider:door; 12=Entry Motion:motion`. The optional `:class` is a Home Assistant binary_sensor device class used for MQTT discovery. The ADT module never reports its zone list, so zones listed here are created at startup; unlisted zones appear the first time they change.
+- **Keypad display (ADT mode, needs MQTT):** the keypad screen text appears as `sensor.concord_keypad_display`. Add it to a dashboard with an Entities or Tile card.
 
 Limitations:
 

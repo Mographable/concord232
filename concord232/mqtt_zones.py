@@ -7,6 +7,12 @@ Topics (prefix defaults to "concord232"):
     <prefix>/zone/<n>/state          "ON" / "OFF" (retained)
     homeassistant/binary_sensor/concord232/zone_<n>/config   discovery (retained)
 
+ADT mode also publishes the keypad display text:
+
+    <prefix>/keypad/display          text, lines joined with " | " (retained)
+    <prefix>/keypad/attributes       {"line1": ..., "line2": ...} (retained)
+    homeassistant/sensor/concord232/keypad_display/config    discovery (retained)
+
 Zones are announced from the controller's zone table (configured zone names
 in ADT mode, or the panel's equipment list in standard mode) and again for
 any new zone the first time it reports.
@@ -78,6 +84,28 @@ class ZoneMqttPublisher:
             cfg["device_class"] = zone["device_class"]
         return cfg
 
+    @property
+    def display_topic(self) -> str:
+        return "%s/keypad/display" % self._prefix
+
+    @property
+    def display_attributes_topic(self) -> str:
+        return "%s/keypad/attributes" % self._prefix
+
+    def display_discovery(self) -> tuple:
+        cfg = {
+            "name": "Keypad Display",
+            "unique_id": "concord232_keypad_display",
+            "default_entity_id": "sensor.concord_keypad_display",
+            "icon": "mdi:dialpad",
+            "state_topic": self.display_topic,
+            "json_attributes_topic": self.display_attributes_topic,
+            "availability_topic": self.availability_topic,
+            "payload_available": "online",
+            "payload_not_available": "offline",
+        }
+        return "%s/sensor/concord232/keypad_display/config" % self._discovery, cfg
+
     # --- publishing ----------------------------------------------------------
 
     def _publish(self, topic: str, payload: str) -> None:
@@ -101,6 +129,19 @@ class ZoneMqttPublisher:
             self.announce(zone)
             self.publish_state(zone)
         self._log.info("MQTT: announced %d zones", len(self._announced))
+        if getattr(self._ctrl, "adt_mode", False):
+            topic, cfg = self.display_discovery()
+            self._publish(topic, json.dumps(cfg))
+            text = getattr(self._ctrl, "keypad_display", "")
+            if text:
+                self.on_display(text)
+
+    def on_display(self, text: str) -> None:
+        """Keypad display handler (ADT mode)."""
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        self._publish(self.display_topic, " | ".join(lines)[:255])
+        attrs = {"line%d" % (i + 1): ln for i, ln in enumerate(lines)}
+        self._publish(self.display_attributes_topic, json.dumps(attrs))
 
     def on_zone_status(self, decoded: Mapping[str, Any]) -> None:
         """Message handler for ZONE_STATUS (called after the zone table is updated)."""

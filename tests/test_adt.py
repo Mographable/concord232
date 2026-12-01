@@ -6,10 +6,14 @@ from concord232.adt import (
     AdtFrameParser,
     AdtSerialInterface,
     concord_from_adt_payload,
+    display_text_from_adt_payload,
     parse_zone_names,
 )
 from concord232.concord import AlarmPanelInterface, validate_message_checksum
 from concord232.concord_commands import RX_COMMANDS
+
+
+NL = chr(10)
 
 
 def h(s: str) -> bytes:
@@ -80,6 +84,7 @@ def make_iface(data: bytes) -> AdtSerialInterface:
     iface = AdtSerialInterface.__new__(AdtSerialInterface)
     iface.logger = logging.getLogger("test")
     iface.timeout_secs = 0.01
+    iface.display_cb = None
     iface.parser = AdtFrameParser()
     import collections
 
@@ -159,3 +164,34 @@ def test_parse_zone_names() -> None:
 
 def test_rx_commands_cover_what_we_need() -> None:
     assert 0x21 in RX_COMMANDS and (0x22, 0x01) in RX_COMMANDS
+
+
+DISPLAY_CLOCK = h(
+    "0103228b0324ff00014b11231124 2b1e1f262b0208fb00040d03092b201d2b2001fb".replace(" ", "")
+)
+DISPLAY_ENTER_CODE = h("01030d410324ff00014b11604d")
+DISPLAY_OTHER = h("010310460324ff0001681112800000 00".replace(" ", ""))
+
+
+def test_display_frames_decode() -> None:
+    for f in (DISPLAY_CLOCK, DISPLAY_ENTER_CODE, DISPLAY_OTHER):
+        assert frame_ok(f)
+    assert display_text_from_adt_payload(DISPLAY_ENTER_CODE[4:]) == "ENTER CODE"
+    assert display_text_from_adt_payload(DISPLAY_CLOCK[4:]) == "SAT NOV 28" + NL + "04:39 PM P1"
+    assert display_text_from_adt_payload(DISPLAY_OTHER[4:]) is None
+    assert display_text_from_adt_payload(ADT_HEARTBEAT[4:]) is None
+
+
+def frame_ok(f: bytes) -> bool:
+    return (sum(f) - f[3]) & 0xFF == f[3]
+
+
+def test_panel_display_handlers_fire_on_change_only() -> None:
+    panel = make_panel(DISPLAY_CLOCK + DISPLAY_CLOCK + DISPLAY_ENTER_CODE + ZONE1_OPEN)
+    panel.serial_interface.display_cb = panel._on_adt_display
+    seen = []
+    panel.display_handlers.append(seen.append)
+    drain(panel)
+    assert seen == ["SAT NOV 28" + NL + "04:39 PM P1", "ENTER CODE"]
+    assert panel.keypad_display == "ENTER CODE"
+    assert panel.zones["p1z1"]["zone_state"] == ["Tripped"]

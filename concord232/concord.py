@@ -389,6 +389,8 @@ class AlarmPanelInterface(object):
         self.adt_mode = dev_name.startswith(ADT_PREFIX)
         self.dev_name = dev_name[len(ADT_PREFIX) :] if self.adt_mode else dev_name
         self.logger = logger
+        self.keypad_display: str = ""
+        self.display_handlers: list[Callable[[str], None]] = []
         self.serial_interface = self._open_serial(timeout_secs)
         self.timeout_secs = timeout_secs
         self.logger.debug("Starting")
@@ -540,8 +542,26 @@ class AlarmPanelInterface(object):
         self.tx_queue.put(STOP)
 
     def _open_serial(self, timeout_secs: float) -> Any:
-        cls = AdtSerialInterface if self.adt_mode else SerialInterface
-        return cls(self.dev_name, timeout_secs, self.ctrl_char_cb, self.logger)
+        if self.adt_mode:
+            return AdtSerialInterface(
+                self.dev_name,
+                timeout_secs,
+                self.ctrl_char_cb,
+                self.logger,
+                display_cb=self._on_adt_display,
+            )
+        return SerialInterface(self.dev_name, timeout_secs, self.ctrl_char_cb, self.logger)
+
+    def _on_adt_display(self, text: str) -> None:
+        """ADT mode: keypad display text; handlers run only when it changes."""
+        if text == self.keypad_display:
+            return
+        self.keypad_display = text
+        for fn in list(self.display_handlers):
+            try:
+                fn(text)
+            except Exception:
+                self.logger.exception("Keypad display handler failed")
 
     def seed_adt_panel(self, zone_names: List[Tuple[int, str, Optional[str]]]) -> None:
         """

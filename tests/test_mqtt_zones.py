@@ -19,6 +19,9 @@ class FakeClient:
         return [p for t, p, _ in self.msgs if t == topic][-1]
 
 
+NL = chr(10)
+
+
 def make():
     panel = AlarmPanelInterface("fake", 0.01, logging.getLogger("test"))
     panel.adt_mode = True
@@ -69,3 +72,19 @@ def test_unlisted_zone_is_announced_on_first_report() -> None:
     cfg = json.loads(client.last("homeassistant/binary_sensor/concord232/zone_9/config"))
     assert cfg["name"] == "Zone 9" and "device_class" not in cfg
     assert client.last("concord232/zone/9/state") == "ON"
+
+
+def test_keypad_display_discovery_and_state() -> None:
+    panel, client, pub = make()
+    panel.keypad_display = "SAT NOV 28" + NL + "04:39 PM P1"
+    pub.on_connected()
+    cfg = json.loads(client.last("homeassistant/sensor/concord232/keypad_display/config"))
+    assert cfg["unique_id"] == "concord232_keypad_display"
+    assert cfg["state_topic"] == "concord232/keypad/display"
+    assert client.last("concord232/keypad/display") == "SAT NOV 28 | 04:39 PM P1"
+    assert json.loads(client.last("concord232/keypad/attributes")) == {
+        "line1": "SAT NOV 28",
+        "line2": "04:39 PM P1",
+    }
+    pub.on_display("ENTER CODE")
+    assert client.last("concord232/keypad/display") == "ENTER CODE"

@@ -13,7 +13,9 @@ The first payload byte is a channel:
 
     02  a standard Concord automation message without its checksum:
         <len-1> <cmd> <data...>
-    03  ADT-specific (display / status slots) - ignored here
+    03  ADT-specific.  `03 24 ff 00 <slot> 4b 11 <tokens>` carries the
+        keypad display text (Concord text tokens); it is passed to an
+        optional display callback.  Other channel-03 frames are ignored.
     01  touchpad keypresses - ignored and NEVER logged (they contain the
         user's access code)
 
@@ -29,11 +31,14 @@ from typing import Any, Callable, Deque, List, Optional, Tuple
 
 import serial
 
+from concord232.concord_tokens import decode_text_tokens
+
 ADT_BAUD = 115200
 FRAME_START = 0x01
 TYPE_DATA = 0x03
 TYPE_CTRL = 0x04
 CHANNEL_CONCORD = 0x02
+CHANNEL_ADT = 0x03
 MAX_FRAME_LEN = 200
 
 MSG_START = chr(0x0A)  # matches concord.MSG_START
@@ -41,6 +46,18 @@ MSG_START = chr(0x0A)  # matches concord.MSG_START
 
 def frame_checksum_ok(frame: bytes) -> bool:
     return (sum(frame) - frame[3]) & 0xFF == frame[3]
+
+
+def display_text_from_adt_payload(payload: bytes) -> Optional[str]:
+    """Return the keypad display text from a channel-03 display frame, else None."""
+    if (
+        len(payload) >= 7
+        and payload[0] == CHANNEL_ADT
+        and payload[1] == 0x24
+        and payload[5] == 0x4B
+    ):
+        return decode_text_tokens(list(payload[7:])).strip()
+    return None
 
 
 def concord_from_adt_payload(payload: bytes) -> Optional[List[int]]:
@@ -112,8 +129,10 @@ class AdtSerialInterface(object):
         timeout_secs: float,
         control_char_cb: Callable[[str], None],
         logger: Any,
+        display_cb: Optional[Callable[[str], None]] = None,
     ) -> None:
         self.logger = logger
+        self.display_cb = display_cb
         self.timeout_secs = timeout_secs
         self.parser = AdtFrameParser()
         self.pending: Deque[List[int]] = collections.deque()
@@ -149,8 +168,16 @@ class AdtSerialInterface(object):
         if frame[1] != TYPE_DATA:
             return  # ACK/NAK control frames
         payload = frame[4:]
+        if payload and payload[0] == CHANNEL_ADT:
+            text = display_text_from_adt_payload(payload)
+            if text is not None and self.display_cb is not None:
+                try:
+                    self.display_cb(text)
+                except Exception:
+                    self.logger.exception("ADT display callback failed")
+            return
         if not payload or payload[0] != CHANNEL_CONCORD:
-            return  # keypad (01) and ADT (03) channels: deliberately not logged
+            return  # keypad (01) channel: deliberately not logged
         msg = concord_from_adt_payload(payload)
         if msg is None:
             self.logger.debug("ADT: malformed Concord payload (%d bytes)", len(payload))
